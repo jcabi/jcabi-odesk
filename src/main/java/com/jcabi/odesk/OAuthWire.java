@@ -10,6 +10,7 @@ import com.jcabi.http.Response;
 import com.jcabi.http.Wire;
 import com.jcabi.immutable.Array;
 import com.jcabi.log.Logger;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
@@ -114,6 +115,14 @@ public final class OAuthWire implements Wire {
                 );
             }
         }
+        final InputStream body;
+        if (headers.stream().anyMatch(OAuthWire::form)) {
+            final byte[] bytes = content.readAllBytes();
+            OAuthWire.addFormParameters(oauth, bytes);
+            body = new ByteArrayInputStream(bytes);
+        } else {
+            body = content;
+        }
         service.signRequest(new Token(this.token, this.tsecret), oauth);
         return this.origin.send(
             req, oauth.getCompleteUrl(), method,
@@ -123,8 +132,42 @@ public final class OAuthWire implements Wire {
                     oauth.getHeaders().get(OAuthWire.AUTHORIZATION)
                 )
             ),
-            content,
+            body,
             connect, read
         );
+    }
+
+    /**
+     * Is this a URL-encoded form's content type?
+     * @param header Header
+     * @return Whether the body is an OAuth-signed form
+     */
+    private static boolean form(final Map.Entry<String, String> header) {
+        return "Content-Type".equalsIgnoreCase(header.getKey())
+            && "application/x-www-form-urlencoded".equalsIgnoreCase(
+                header.getValue().split(";", 2)[0].trim()
+            );
+    }
+
+    /**
+     * Include the decoded form parameters in the signature.
+     * @param oauth OAuth signing request
+     * @param bytes Original request body
+     */
+    private static void addFormParameters(final OAuthRequest oauth, final byte[] bytes) {
+        for (final String pair : new String(bytes, StandardCharsets.UTF_8).split("&", -1)) {
+            if (!pair.isEmpty()) {
+                final String[] eqn = pair.split("=", 2);
+                final String value;
+                if (eqn.length == 2) {
+                    value = URLDecoder.decode(eqn[1], StandardCharsets.UTF_8);
+                } else {
+                    value = "";
+                }
+                oauth.addBodyParameter(
+                    URLDecoder.decode(eqn[0], StandardCharsets.UTF_8), value
+                );
+            }
+        }
     }
 }
