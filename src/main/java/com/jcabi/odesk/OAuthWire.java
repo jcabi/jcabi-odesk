@@ -137,11 +137,6 @@ public final class OAuthWire implements Wire {
         );
     }
 
-    /**
-     * Is this a URL-encoded form's content type?
-     * @param header Header
-     * @return Whether the body is an OAuth-signed form
-     */
     private static boolean form(final Map.Entry<String, String> header) {
         return "Content-Type".equalsIgnoreCase(header.getKey())
             && "application/x-www-form-urlencoded".equalsIgnoreCase(
@@ -149,11 +144,6 @@ public final class OAuthWire implements Wire {
             );
     }
 
-    /**
-     * Include the decoded form parameters in the signature.
-     * @param oauth OAuth signing request
-     * @param bytes Original request body
-     */
     private static void addFormParameters(final OAuthRequest oauth, final byte[] bytes) {
         for (final String pair : new String(bytes, StandardCharsets.UTF_8).split("&", -1)) {
             if (!pair.isEmpty()) {
