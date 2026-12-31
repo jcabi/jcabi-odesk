@@ -137,9 +137,9 @@ final class OAuthFormTest {
         final OAuthRequest expected = new OAuthRequest(Verb.POST, OAuthFormTest.URL);
         fields.forEach(field -> expected.addBodyParameter(field.getKey(), field.getValue()));
         String signed = "";
-        for (final String part : OAuthFormTest.SEPARATOR.split(
+        for (final String part : OAuthFormTest.SEPARATOR.splitAsStream(
             authorized.substring("OAuth ".length())
-        )) {
+        ).toList()) {
             final String[] pair = OAuthFormTest.ASSIGNMENT.split(part, 2);
             final String value = URLDecoder.decode(
                 pair[1].substring(1, pair[1].length() - 1), StandardCharsets.UTF_8
