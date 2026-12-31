@@ -41,6 +41,11 @@ final class OAuthFormTest {
     private static final Pattern SEPARATOR = Pattern.compile(", ");
 
     /**
+     * Name/value separator in an authorization parameter.
+     */
+    private static final Pattern ASSIGNMENT = Pattern.compile("=");
+
+    /**
      * Case-insensitive media type and repeated fields retain their meaning.
      *
      * @throws IOException If the wire fails
@@ -99,25 +104,27 @@ final class OAuthFormTest {
     ) throws IOException {
         final Request request = OAuthFormTest.unused(Request.class);
         final Response response = OAuthFormTest.unused(Response.class);
-        return new OAuthWire(
-            (self, home, method, headers, content, connect, read) -> {
-                MatcherAssert.assertThat(
-                    "the form must not be added to the request URL",
-                    home, Matchers.equalTo(OAuthFormTest.URL)
-                );
-                MatcherAssert.assertThat(
-                    "the original body bytes must reach the wrapped wire",
-                    content.readAllBytes(),
-                    Matchers.equalTo(payload.getBytes(StandardCharsets.UTF_8))
-                );
-                OAuthFormTest.signature(headers, fields);
-                return response;
-            },
-            "key", "secret", "token", "token-secret"
-        ).send(
-            request, OAuthFormTest.URL, Request.POST, List.of(Map.entry(header, type)),
-            new ByteArrayInputStream(payload.getBytes(StandardCharsets.UTF_8)), 0, 0
-        ) == response;
+        return Matchers.sameInstance(response).matches(
+            new OAuthWire(
+                (self, home, method, headers, content, connect, read) -> {
+                    MatcherAssert.assertThat(
+                        "the form must not be added to the request URL",
+                        home, Matchers.equalTo(OAuthFormTest.URL)
+                    );
+                    MatcherAssert.assertThat(
+                        "the original body bytes must reach the wrapped wire",
+                        content.readAllBytes(),
+                        Matchers.equalTo(payload.getBytes(StandardCharsets.UTF_8))
+                    );
+                    OAuthFormTest.signature(headers, fields);
+                    return response;
+                },
+                "key", "secret", "token", "token-secret"
+            ).send(
+                request, OAuthFormTest.URL, Request.POST, List.of(Map.entry(header, type)),
+                new ByteArrayInputStream(payload.getBytes(StandardCharsets.UTF_8)), 0, 0
+            )
+        );
     }
 
     private static void signature(
@@ -133,7 +140,7 @@ final class OAuthFormTest {
         for (final String part : OAuthFormTest.SEPARATOR.split(
             authorized.substring("OAuth ".length())
         )) {
-            final String[] pair = part.split("=", 2);
+            final String[] pair = OAuthFormTest.ASSIGNMENT.split(part, 2);
             final String value = URLDecoder.decode(
                 pair[1].substring(1, pair[1].length() - 1), StandardCharsets.UTF_8
             );
